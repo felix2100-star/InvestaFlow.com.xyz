@@ -1,0 +1,1108 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>InvestaFlow</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Poppins', sans-serif;
+        }
+        .app-view {
+            transition: opacity 0.3s ease-in-out;
+        }
+        .dashboard-card {
+            background: linear-gradient(145deg, #1f2937, #374151);
+            color: #e5e7eb;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 15px rgba(0,0,0,0.1), 0 4px 6px rgba(0,0,0,0.05);
+            animation: fadeIn 0.8s ease-in-out;
+        }
+        .crypto-card {
+            background: #2d3748;
+            border-radius: 1rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        .text-gradient {
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .bg-gradient-indigo {
+            background-image: linear-gradient(45deg, #4f46e5, #6366f1);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+    <script type="module">
+        // Firebase modules for Authentication and Firestore
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, getDoc, setDoc, updateDoc, collection, addDoc, getDocs, onSnapshot, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global variables provided by the Canvas environment
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : undefined;
+
+        let app;
+        let db;
+        let auth;
+        let userId = null;
+        let userBalance = 0;
+        let currentLanguage = 'es';
+
+        // Object to hold all UI elements
+        const ui = {};
+
+        // Multilanguage text content
+        const TEXTS = {
+            'es': {
+                'login_title': 'Inicia Sesión',
+                'login_subtitle': 'Ingresa tu correo y contraseña para acceder',
+                'email_label': 'Correo electrónico',
+                'password_label': 'Contraseña',
+                'sign_in_btn': 'Iniciar Sesión',
+                'sign_up_btn': 'Crear Cuenta',
+                'error_login_title': 'Error de Autenticación',
+                'error_login_msg': 'El correo o la contraseña son incorrectos. Por favor, inténtalo de nuevo.',
+                'error_firebase_config': 'Error de Configuración',
+                'loading_text': 'Cargando...',
+                'dashboard_title': 'Mi Inversión',
+                'dashboard_subtitle': 'Bienvenido de vuelta,',
+                'balance_label': 'Balance Actual',
+                'daily_returns_label': 'Rendimiento Diario',
+                'crypto_fluctuations': 'Fluctuaciones del Mercado',
+                'recharge_btn': 'Recargar',
+                'withdraw_btn': 'Retirar',
+                'about_btn': 'Acerca de',
+                'logout_btn': 'Cerrar Sesión',
+                'set_pin_btn': 'Configurar PIN',
+                'recharge_title': 'Recargar Cuenta',
+                'recharge_subtitle_usdt': 'Recarga desde 2 USDT',
+                'recharge_subtitle_binance': 'Recarga desde 2 USDT',
+                'select_recharge_method': 'Selecciona tu método de recarga',
+                'usdt_method': 'Recarga con USDT',
+                'binance_method': 'Recarga con Binance Pay',
+                'copy_btn': 'Copiar',
+                'upload_proof': 'Subir Comprobante',
+                'confirm_recharge': 'Confirmar Recarga',
+                'recharge_success_title': '¡Recarga Exitosa!',
+                'recharge_success_msg': 'Tu recarga ha sido verificada. ID del Ticket: ',
+                'pending_verification': 'Verificando Recarga...',
+                'withdraw_title': 'Retirar Fondos',
+                'withdraw_subtitle': 'Selecciona tu método de retiro',
+                'withdraw_pin_label': 'PIN de Retiro (4 dígitos)',
+                'usdt_withdraw': 'Retirar a USDT TRC20',
+                'binance_withdraw': 'Retirar a Binance Pay',
+                'amount_label_crypto': 'Monto (Mínimo: 5 USDT)',
+                'crypto_address_label': 'Dirección de Billetera USDT (TRC20)',
+                'binance_id_label': 'ID de Pago de Binance',
+                'confirm_withdraw': 'Confirmar Retiro',
+                'withdraw_success_title': 'Solicitud de Retiro Enviada',
+                'withdraw_success_msg': 'Tu solicitud ha sido enviada y será procesada en los días y horarios indicados.',
+                'withdraw_days_msg': 'Los retiros solo se procesan los sábados de 09:00 a 17:00 (UTC).',
+                'about_title': 'Acerca de Nosotros',
+                'about_subtitle': 'Conoce nuestra historia, misión y visión',
+                'our_history': 'Nuestra Historia',
+                'our_mission': 'Nuestra Misión',
+                'our_vision': 'Nuestra Visión',
+                'dashboard_btn': 'Dashboard',
+                'investment_plans': 'Planes de Inversión',
+                'investment_plan_crypto': 'Desde 2 USDT',
+                'select_language': 'Seleccionar Idioma',
+                'spanish': 'Español',
+                'english': 'Inglés',
+                'portuguese': 'Portugués',
+                'pin_settings_title': 'Configuración de PIN',
+                'pin_settings_subtitle': 'Establece o actualiza tu PIN de retiro de 4 dígitos.',
+                'pin_label': 'Nuevo PIN',
+                'save_pin_btn': 'Guardar PIN',
+                'pin_set_success': 'PIN guardado exitosamente.',
+                'pin_mismatch': 'El PIN no coincide. Inténtalo de nuevo.',
+                'pin_required': 'Por favor, configura tu PIN de retiro primero.',
+                'pin_error': 'El PIN debe ser un número de 4 dígitos.',
+                'error_title': 'Error',
+                'password_weak': 'La contraseña es muy débil. Debe tener al menos 6 caracteres.',
+                'email_already_in_use': 'Este correo electrónico ya está registrado. Por favor, inicia sesión.',
+                'user_not_found': 'No se encontró un usuario con ese correo electrónico.',
+                'wrong_password': 'La contraseña es incorrecta.',
+                'invalid_email': 'El formato del correo electrónico es inválido.',
+                'operation_not-allowed': 'La autenticación por correo y contraseña no está activada en tu proyecto de Firebase. Se ha iniciado una sesión anónima en su lugar.',
+                'generic_error': 'Ocurrió un error inesperado. Por favor, inténtalo de nuevo.',
+                'recharge_pending_title': 'Recarga Pendiente',
+                'recharge_pending_msg': 'Tu solicitud de recarga ha sido enviada con el ID de ticket: ',
+                'recharge_processing_msg': 'Tu solicitud de recarga está siendo procesada. Por favor, espera mientras verificamos el comprobante. Tu balance se actualizará una vez que se apruebe.',
+            },
+            'en': {
+                'login_title': 'Sign In',
+                'login_subtitle': 'Enter your email and password to access',
+                'email_label': 'Email Address',
+                'password_label': 'Password',
+                'sign_in_btn': 'Sign In',
+                'sign_up_btn': 'Create Account',
+                'error_login_title': 'Authentication Error',
+                'error_login_msg': 'Incorrect email or password. Please try again.',
+                'error_firebase_config': 'Configuration Error',
+                'loading_text': 'Loading...',
+                'dashboard_title': 'My Investment',
+                'dashboard_subtitle': 'Welcome back,',
+                'balance_label': 'Current Balance',
+                'daily_returns_label': 'Daily Return',
+                'crypto_fluctuations': 'Market Fluctuations',
+                'recharge_btn': 'Recharge',
+                'withdraw_btn': 'Withdraw',
+                'about_btn': 'About Us',
+                'logout_btn': 'Log Out',
+                'set_pin_btn': 'Set PIN',
+                'recharge_title': 'Recharge Account',
+                'recharge_subtitle_usdt': 'Recharge from 2 USDT',
+                'recharge_subtitle_binance': 'Recharge from 2 USDT',
+                'select_recharge_method': 'Select your recharge method',
+                'usdt_method': 'Recharge with USDT',
+                'binance_method': 'Recharge with Binance Pay',
+                'copy_btn': 'Copy',
+                'upload_proof': 'Upload Proof',
+                'confirm_recharge': 'Confirm Recharge',
+                'recharge_success_title': 'Recharge Successful!',
+                'recharge_success_msg': 'Your recharge has been verified. Ticket ID: ',
+                'pending_verification': 'Verifying Recharge...',
+                'withdraw_title': 'Withdraw Funds',
+                'withdraw_subtitle': 'Select your withdrawal method',
+                'withdraw_pin_label': 'Withdrawal PIN (4 digits)',
+                'usdt_withdraw': 'Withdraw to USDT TRC20',
+                'binance_withdraw': 'Withdraw to Binance Pay',
+                'amount_label_crypto': 'Amount (Minimum: 5 USDT)',
+                'crypto_address_label': 'USDT Wallet Address (TRC20)',
+                'binance_id_label': 'Binance Pay ID',
+                'confirm_withdraw': 'Confirm Withdrawal',
+                'withdraw_success_title': 'Withdrawal Request Sent',
+                'withdraw_success_msg': 'Your request has been sent and will be processed on the indicated days and times.',
+                'withdraw_days_msg': 'Withdrawals are processed only on Saturdays from 09:00 to 17:00 (UTC).',
+                'about_title': 'About Us',
+                'about_subtitle': 'Learn about our history, mission, and vision',
+                'our_history': 'Our History',
+                'our_mission': 'Our Mission',
+                'our_vision': 'Our Vision',
+                'dashboard_btn': 'Dashboard',
+                'investment_plans': 'Investment Plans',
+                'investment_plan_crypto': 'From 2 USDT',
+                'select_language': 'Select Language',
+                'spanish': 'Spanish',
+                'english': 'English',
+                'portuguese': 'Portuguese',
+                'pin_settings_title': 'PIN Settings',
+                'pin_settings_subtitle': 'Set or update your 4-digit withdrawal PIN.',
+                'pin_label': 'New PIN',
+                'save_pin_btn': 'Save PIN',
+                'pin_set_success': 'PIN saved successfully.',
+                'pin_mismatch': 'The PIN does not match. Please try again.',
+                'pin_required': 'Please set your withdrawal PIN first.',
+                'pin_error': 'The PIN must be a 4-digit number.',
+                'error_title': 'Error',
+                'password_weak': 'The password is too weak. It must be at least 6 characters.',
+                'email_already_in_use': 'The email is already registered. Please sign in.',
+                'user_not_found': 'A user with that email was not found.',
+                'wrong_password': 'The password is incorrect.',
+                'invalid_email': 'The email format is invalid.',
+                'operation_not-allowed': 'Email/password authentication is not enabled for your Firebase project. An anonymous session has been started instead.',
+                'generic_error': 'An unexpected error occurred. Please try again.',
+                'recharge_pending_title': 'Recharge Pending',
+                'recharge_pending_msg': 'Your recharge request has been submitted with the ticket ID: ',
+                'recharge_processing_msg': 'Your recharge request is being processed. Please wait while we verify the proof of payment. Your balance will be updated once approved.',
+            },
+            'pt': {
+                'login_title': 'Entrar',
+                'login_subtitle': 'Insira seu email e senha para acessar',
+                'email_label': 'Endereço de e-mail',
+                'password_label': 'Senha',
+                'sign_in_btn': 'Entrar',
+                'sign_up_btn': 'Criar Conta',
+                'error_login_title': 'Erro de Autenticação',
+                'error_login_msg': 'E-mail ou senha incorretos. Por favor, tente novamente.',
+                'error_firebase_config': 'Erro de Configuração',
+                'loading_text': 'Carregando...',
+                'dashboard_title': 'Meu Investimento',
+                'dashboard_subtitle': 'Bem-vindo de volta,',
+                'balance_label': 'Saldo Atual',
+                'daily_returns_label': 'Retorno Diário',
+                'crypto_fluctuations': 'Flutuações do Mercado',
+                'recharge_btn': 'Recarregar',
+                'withdraw_btn': 'Sacar',
+                'about_btn': 'Sobre Nós',
+                'logout_btn': 'Sair',
+                'set_pin_btn': 'Configurar PIN',
+                'recharge_title': 'Recarregar Conta',
+                'recharge_subtitle_usdt': 'Recarga a partir de 2 USDT',
+                'recharge_subtitle_binance': 'Recarga a partir de 2 USDT',
+                'select_recharge_method': 'Selecione seu método de recarga',
+                'usdt_method': 'Recarregar com USDT',
+                'binance_method': 'Recarregar com Binance Pay',
+                'copy_btn': 'Copiar',
+                'upload_proof': 'Carregar Comprovante',
+                'confirm_recharge': 'Confirmar Recarga',
+                'recharge_success_title': 'Recarga Bem-Sucedida!',
+                'recharge_success_msg': 'Sua recarga foi verificada. ID do Ticket: ',
+                'pending_verification': 'Verificando Recarga...',
+                'withdraw_title': 'Sacar Fundos',
+                'withdraw_subtitle': 'Selecione seu método de saque',
+                'withdraw_pin_label': 'PIN de Saque (4 dígitos)',
+                'usdt_withdraw': 'Sacar para USDT TRC20',
+                'binance_withdraw': 'Sacar para Binance Pay',
+                'amount_label_crypto': 'Valor (Mínimo: 5 USDT)',
+                'crypto_address_label': 'Endereço da Carteira USDT (TRC20)',
+                'binance_id_label': 'ID de Pagamento da Binance',
+                'confirm_withdraw': 'Confirmar Saque',
+                'withdraw_success_title': 'Solicitação de Saque Enviada',
+                'withdraw_success_msg': 'Sua solicitação foi enviada e será processada nos dias e horários indicados.',
+                'withdraw_days_msg': 'Os saques são processados apenas aos sábados, das 09:00 às 17:00 (UTC).',
+                'about_title': 'Sobre Nós',
+                'about_subtitle': 'Conheça nossa história, missão e visão',
+                'our_history': 'Nossa História',
+                'our_mission': 'Nossa Missão',
+                'our_vision': 'Nossa Visão',
+                'dashboard_btn': 'Painel',
+                'investment_plans': 'Planes de Inversión',
+                'investment_plan_crypto': 'A partir de 2 USDT',
+                'select_language': 'Selecionar Idioma',
+                'spanish': 'Espanhol',
+                'english': 'Inglês',
+                'portuguese': 'Português',
+                'pin_settings_title': 'Configurações de PIN',
+                'pin_settings_subtitle': 'Defina ou atualize seu PIN de saque de 4 dígitos.',
+                'pin_label': 'Novo PIN',
+                'save_pin_btn': 'Salvar PIN',
+                'pin_set_success': 'PIN salvo com sucesso.',
+                'pin_mismatch': 'O PIN não corresponde. Tente novamente.',
+                'pin_required': 'Por favor, defina seu PIN de saque primeiro.',
+                'pin_error': 'O PIN deve ser um número de 4 dígitos.',
+                'error_title': 'Error',
+                'password_weak': 'A senha é muito fraca. Deve ter pelo menos 6 caracteres.',
+                'email_already_in_use': 'O e-mail já está registrado. Por favor, faça login.',
+                'user_not_found': 'Não foi encontrado um usuário com esse e-mail.',
+                'wrong_password': 'A senha está incorreta.',
+                'invalid_email': 'O formato do e-mail é inválido.',
+                'operation_not-allowed': 'A autenticação por e-mail/senha não está ativada para o seu projeto do Firebase. Uma sessão anônima foi iniciada em seu lugar.',
+                'generic_error': 'Ocorreu um erro inesperado. Por favor, tente novamente.',
+                'recharge_pending_title': 'Recarga Pendente',
+                'recharge_pending_msg': 'Sua solicitação de recarga foi enviada com o ID de ticket: ',
+                'recharge_processing_msg': 'Sua solicitação de recarga está sendo processada. Por favor, aguarde enquanto verificamos o comprovante de pagamento. Seu saldo será atualizado assim que for aprovado.',
+            },
+        };
+
+        /**
+         * Updates the UI elements based on the current language.
+         */
+        const updateUI = () => {
+            const texts = TEXTS[currentLanguage];
+            document.querySelectorAll('[data-lang]').forEach(el => {
+                const key = el.getAttribute('data-lang');
+                if (texts[key]) {
+                    el.innerText = texts[key];
+                }
+            });
+            document.querySelectorAll('[data-lang-placeholder]').forEach(el => {
+                const key = el.getAttribute('data-lang-placeholder');
+                if (texts[key]) {
+                    el.placeholder = texts[key];
+                }
+            });
+        };
+
+        /**
+         * Hides all app views and shows the specified view.
+         * @param {string} viewId The ID of the view to show.
+         */
+        const showView = (viewId) => {
+            document.querySelectorAll('.app-view').forEach(view => {
+                view.classList.add('hidden');
+            });
+            document.getElementById(viewId).classList.remove('hidden');
+        };
+
+        /**
+         * Displays a modal message.
+         * @param {string} title The title of the modal.
+         * @param {string} message The message content.
+         */
+        const showMessageModal = (title, message) => {
+            ui.modalTitle.innerText = title;
+            ui.modalMessage.innerText = message;
+            ui.messageModal.classList.remove('hidden');
+        };
+
+        /**
+         * Handles user login with email and password.
+         * @param {string} email The user's email.
+         * @param {string} password The user's password.
+         */
+        const handleLogin = async (email, password) => {
+            try {
+                await signInWithEmailAndPassword(auth, email, password);
+                const userDocRef = doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'profile', 'data');
+                const userDocSnap = await getDoc(userDocRef);
+                if (!userDocSnap.exists()) {
+                    await setDoc(userDocRef, { balance: 0, lastLogin: new Date() });
+                    userBalance = 0;
+                } else {
+                    const userData = userDocSnap.data();
+                    userBalance = userData.balance || 0;
+                    const lastLogin = userData.lastLogin?.toDate();
+                    const now = new Date();
+                    const diffDays = lastLogin ? Math.floor((now - lastLogin) / (1000 * 60 * 60 * 24)) : 0;
+                    if (diffDays >= 1) {
+                        const dailyReturnRate = 0.04;
+                        userBalance = userBalance * Math.pow(1 + dailyReturnRate, diffDays);
+                        await updateDoc(userDocRef, { balance: userBalance, lastLogin: now });
+                    }
+                }
+                updateBalanceDisplay();
+                showView('dashboard-view');
+            } catch (error) {
+                console.error('Error al iniciar sesión:', error);
+                const texts = TEXTS[currentLanguage];
+                let errorMessage;
+                switch (error.code) {
+                    case 'auth/user-not-found':
+                    case 'auth/invalid-credential':
+                        errorMessage = texts.user_not_found;
+                        break;
+                    case 'auth/wrong-password':
+                        errorMessage = texts.wrong_password;
+                        break;
+                    case 'auth/invalid-email':
+                        errorMessage = texts.invalid_email;
+                        break;
+                    case 'auth/operation-not-allowed':
+                        // Fallback to anonymous sign-in
+                        showMessageModal(texts.error_title, texts.operation_not_allowed);
+                        await signInAnonymously(auth);
+                        break;
+                    default:
+                        errorMessage = texts.generic_error;
+                }
+                if (error.code !== 'auth/operation-not-allowed') {
+                    showMessageModal(texts.error_title, errorMessage);
+                }
+            }
+        };
+
+        /**
+         * Handles new user registration with email and password.
+         * @param {string} email The user's email.
+         * @param {string} password The user's password.
+         */
+        const handleSignUp = async (email, password) => {
+            try {
+                await createUserWithEmailAndPassword(auth, email, password);
+                const userDocRef = doc(db, 'artifacts', appId, 'users', auth.currentUser.uid, 'profile', 'data');
+                await setDoc(userDocRef, { balance: 0, lastLogin: new Date() });
+                userBalance = 0;
+                updateBalanceDisplay();
+                showView('dashboard-view');
+            } catch (error) {
+                console.error('Error al crear la cuenta:', error);
+                const texts = TEXTS[currentLanguage];
+                let errorMessage;
+                switch (error.code) {
+                    case 'auth/email-already-in-use':
+                        errorMessage = texts.email_already_in_use;
+                        break;
+                    case 'auth/weak-password':
+                        errorMessage = texts.password_weak;
+                        break;
+                    case 'auth/invalid-email':
+                        errorMessage = texts.invalid_email;
+                        break;
+                    case 'auth/operation-not-allowed':
+                        // Fallback to anonymous sign-in
+                        showMessageModal(texts.error_title, texts.operation_not_allowed);
+                        await signInAnonymously(auth);
+                        break;
+                    default:
+                        errorMessage = texts.generic_error;
+                }
+                if (error.code !== 'auth/operation-not-allowed') {
+                    showMessageModal(texts.error_title, errorMessage);
+                }
+            }
+        };
+
+        /**
+         * Updates the balance and daily returns display.
+         */
+        const updateBalanceDisplay = () => {
+            ui.currentBalance.innerText = `$${userBalance.toFixed(2)}`;
+            ui.dailyReturns.innerText = `${(userBalance * 0.04).toFixed(2)}`;
+        };
+        
+        /**
+         * Fallback to copy text to clipboard using document.execCommand.
+         * @param {string} text The text to copy.
+         */
+        const copyToClipboardFallback = (text) => {
+            const tempInput = document.createElement('textarea');
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            try {
+                document.execCommand('copy');
+                showMessageModal('Copiado', 'Dirección copiada al portapapeles.');
+            } catch (err) {
+                console.error('Fallback: Error al copiar el texto', err);
+                showMessageModal('Error', 'No se pudo copiar el texto. Por favor, cópialo manualmente.');
+            } finally {
+                document.body.removeChild(tempInput);
+            }
+        };
+
+        /**
+         * Handles the withdrawal request.
+         * @param {number} amount The amount to withdraw.
+         * @param {string} method The withdrawal method ('usdt' or 'binancepay').
+         * @param {string} address The withdrawal address/number.
+         * @param {string} pin The withdrawal PIN entered by the user.
+         */
+        const handleWithdrawal = async (amount, method, address, pin) => {
+            const now = new Date();
+            const dayOfWeek = now.getUTCDay();
+            const hourUTC = now.getUTCHours();
+
+            if (dayOfWeek !== 6 || hourUTC < 9 || hourUTC >= 17) {
+                showMessageModal(TEXTS[currentLanguage].withdraw_title, TEXTS[currentLanguage].withdraw_days_msg);
+                return;
+            }
+
+            const minWithdrawal = 5;
+            if (amount < minWithdrawal) {
+                showMessageModal(TEXTS[currentLanguage].error_title, `El monto mínimo de retiro es de ${minWithdrawal} USDT.`);
+                return;
+            }
+
+            if (userBalance < amount) {
+                showMessageModal(TEXTS[currentLanguage].error_title, 'Saldo insuficiente para el retiro.');
+                return;
+            }
+
+            try {
+                const userDocRef = doc(db, 'artifacts', appId, 'users', userId, 'profile', 'data');
+                const userDocSnap = await getDoc(userDocRef);
+                const userData = userDocSnap.data();
+
+                if (!userData.withdrawalPin) {
+                    showMessageModal(TEXTS[currentLanguage].pin_settings_title, TEXTS[currentLanguage].pin_required);
+                    return;
+                }
+
+                if (userData.withdrawalPin !== pin) {
+                    showMessageModal(TEXTS[currentLanguage].error_title, TEXTS[currentLanguage].pin_mismatch);
+                    return;
+                }
+                
+                const userRef = doc(db, 'artifacts', appId, 'users', userId, 'transactions', crypto.randomUUID());
+                await setDoc(userRef, {
+                    type: 'withdrawal',
+                    amount: amount,
+                    method: method,
+                    address: address,
+                    status: 'pending',
+                    timestamp: new Date(),
+                });
+                const newBalance = userBalance - amount;
+                await updateDoc(userDocRef, { balance: newBalance });
+                userBalance = newBalance;
+                updateBalanceDisplay();
+                showMessageModal(TEXTS[currentLanguage].withdraw_success_title, TEXTS[currentLanguage].withdraw_success_msg);
+            } catch (e) {
+                console.error("Error al procesar el retiro: ", e);
+                showMessageModal(TEXTS[currentLanguage].error_title, 'No se pudo procesar el retiro. Intenta de nuevo.');
+            }
+        };
+
+        /**
+         * Sets the withdrawal PIN for the user.
+         * @param {string} pin The 4-digit PIN to set.
+         */
+        const setWithdrawalPin = async (pin) => {
+            if (!/^\d{4}$/.test(pin)) {
+                showMessageModal(TEXTS[currentLanguage].pin_settings_title, TEXTS[currentLanguage].pin_error);
+                return;
+            }
+
+            const userDocRef = doc(db, 'artifacts', appId, 'users', userId, 'profile', 'data');
+            try {
+                await updateDoc(userDocRef, { withdrawalPin: pin });
+                showMessageModal(TEXTS[currentLanguage].pin_settings_title, TEXTS[currentLanguage].pin_set_success);
+            } catch (e) {
+                console.error("Error al guardar el PIN: ", e);
+                showMessageModal(TEXTS[currentLanguage].error_title, 'No se pudo guardar el PIN. Intenta de nuevo.');
+            }
+        };
+
+        // Main entry point for the application
+        window.onload = async () => {
+            // 1. Initialize Firebase
+            app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+            
+            // 2. Authenticate the user to start the session
+            try {
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+            } catch (error) {
+                console.error("Authentication failed:", error);
+                showMessageModal('Error de autenticación', 'No se pudo iniciar sesión. Por favor, revisa la configuración de Firebase.');
+            }
+
+            // 3. Map UI elements
+            ui.loginForm = document.getElementById('login-form');
+            ui.emailInput = document.getElementById('email-input');
+            ui.passwordInput = document.getElementById('password-input');
+            ui.loadingScreen = document.getElementById('loading-screen');
+            ui.loginView = document.getElementById('login-view');
+            ui.dashboardView = document.getElementById('dashboard-view');
+            ui.rechargeView = document.getElementById('recharge-view');
+            ui.withdrawView = document.getElementById('withdraw-view');
+            ui.aboutView = document.getElementById('about-view');
+            ui.pinSettingsView = document.getElementById('pin-settings-view');
+            ui.rechargeForm = document.getElementById('recharge-form');
+            ui.withdrawForm = document.getElementById('withdraw-form');
+            ui.modalTitle = document.getElementById('modal-title');
+            ui.modalMessage = document.getElementById('modal-message');
+            ui.messageModal = document.getElementById('message-modal');
+            ui.currentBalance = document.getElementById('current-balance');
+            ui.dailyReturns = document.getElementById('daily-returns');
+            ui.rechargeAmount = document.getElementById('recharge-amount');
+            ui.withdrawalAmount = document.getElementById('withdrawal-amount');
+            ui.withdrawalCryptoAddress = document.getElementById('withdrawal-crypto-address');
+            ui.withdrawalBinanceId = document.getElementById('withdrawal-binance-id');
+            ui.withdrawalPinInput = document.getElementById('withdrawal-pin-input');
+            ui.newPinInput = document.getElementById('new-pin-input');
+            ui.pinForm = document.getElementById('pin-form');
+            ui.usdtRechargeInfo = document.getElementById('usdt-recharge-info');
+            ui.binanceRechargeInfo = document.getElementById('binance-recharge-info');
+            ui.withdrawCryptoSelect = document.getElementById('withdraw-crypto-select');
+            ui.withdrawUsdtDiv = document.getElementById('withdraw-usdt-div');
+            ui.withdrawBinanceDiv = document.getElementById('withdraw-binance-div');
+            ui.copyButtonUsdt = document.getElementById('copy-button-usdt');
+            ui.copyButtonBinance = document.getElementById('copy-button-binance');
+            ui.usdtAddress = document.getElementById('usdt-address');
+            ui.binanceId = document.getElementById('binance-id');
+            ui.languageSelect = document.getElementById('language-select');
+            
+            const rechargeUsdtRadio = document.getElementById('recharge-method-usdt');
+            const rechargeBinanceRadio = document.getElementById('recharge-method-binance');
+            const withdrawalAmountInput = document.getElementById('withdrawal-amount');
+            const signInBtn = document.getElementById('sign-in-btn');
+            const signUpBtn = document.getElementById('sign-up-btn');
+            const rechargeProofInput = document.getElementById('recharge-proof-input');
+
+
+            // 4. Handle Firebase Auth State
+            onAuthStateChanged(auth, async (user) => {
+                ui.loadingScreen.classList.add('hidden');
+                if (user) {
+                    userId = user.uid;
+                    const userDocRef = doc(db, 'artifacts', appId, 'users', userId, 'profile', 'data');
+                    const userDocSnap = await getDoc(userDocRef);
+                    if (!userDocSnap.exists()) {
+                        await setDoc(userDocRef, { balance: 0, lastLogin: new Date() });
+                        userBalance = 0;
+                    } else {
+                        const userData = userDocSnap.data();
+                        userBalance = userData.balance || 0;
+                        const lastLogin = userData.lastLogin?.toDate();
+                        const now = new Date();
+                        const diffDays = lastLogin ? Math.floor((now - lastLogin) / (1000 * 60 * 60 * 24)) : 0;
+                        if (diffDays >= 1) {
+                            const dailyReturnRate = 0.04;
+                            userBalance = userBalance * Math.pow(1 + dailyReturnRate, diffDays);
+                            await updateDoc(userDocRef, { balance: userBalance, lastLogin: now });
+                        }
+                    }
+                    updateBalanceDisplay();
+                    showView('dashboard-view');
+                } else {
+                    showView('login-view');
+                }
+            });
+
+            // 5. Add Event Listeners
+            if (signInBtn) {
+                signInBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const email = ui.emailInput.value;
+                    const password = ui.passwordInput.value;
+                    handleLogin(email, password);
+                });
+            }
+
+            if (signUpBtn) {
+                signUpBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    const email = ui.emailInput.value;
+                    const password = ui.passwordInput.value;
+                    handleSignUp(email, password);
+                });
+            }
+            
+            if (document.getElementById('recharge-nav-btn')) {
+                document.getElementById('recharge-nav-btn').addEventListener('click', () => showView('recharge-view'));
+            }
+            if (document.getElementById('withdraw-nav-btn')) {
+                document.getElementById('withdraw-nav-btn').addEventListener('click', () => showView('withdraw-view'));
+            }
+            if (document.getElementById('about-nav-btn')) {
+                document.getElementById('about-nav-btn').addEventListener('click', () => showView('about-view'));
+            }
+            if (document.getElementById('set-pin-nav-btn')) {
+                document.getElementById('set-pin-nav-btn').addEventListener('click', () => showView('pin-settings-view'));
+            }
+            if (document.getElementById('logout-btn')) {
+                document.getElementById('logout-btn').addEventListener('click', async () => {
+                    await auth.signOut();
+                    location.reload();
+                });
+            }
+
+            document.querySelectorAll('.back-btn').forEach(btn => {
+                btn.addEventListener('click', () => showView('dashboard-view'));
+            });
+
+            if (ui.copyButtonUsdt) {
+                ui.copyButtonUsdt.addEventListener('click', () => {
+                    copyToClipboardFallback(ui.usdtAddress.value);
+                });
+            }
+
+            if (ui.copyButtonBinance) {
+                ui.copyButtonBinance.addEventListener('click', () => {
+                    copyToClipboardFallback(ui.binanceId.value);
+                });
+            }
+
+            if (ui.rechargeForm) {
+                ui.rechargeForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const amount = parseFloat(ui.rechargeAmount.value);
+                    const method = rechargeUsdtRadio.checked ? 'usdt' : 'binancepay';
+                    const proofFile = rechargeProofInput.files[0];
+
+                    if (!amount || amount < 2) {
+                        showMessageModal(TEXTS[currentLanguage].error_title, 'Por favor, ingresa un monto válido (mínimo 2 USDT).');
+                        return;
+                    }
+                    
+                    if (!proofFile) {
+                        showMessageModal(TEXTS[currentLanguage].error_title, 'Por favor, sube un comprobante de pago.');
+                        return;
+                    }
+
+                    // Create a pending transaction
+                    const transactionsRef = collection(db, 'artifacts', appId, 'users', userId, 'transactions');
+                    const newTransaction = {
+                        type: 'recharge',
+                        amount: amount,
+                        method: method,
+                        status: 'pending',
+                        proof: proofFile.name, // In a real app, this would be a storage URL
+                        timestamp: new Date(),
+                    };
+                    const docRef = await addDoc(transactionsRef, newTransaction);
+                    const transactionId = docRef.id;
+
+                    showMessageModal(TEXTS[currentLanguage].recharge_pending_title, `${TEXTS[currentLanguage].recharge_pending_msg}${transactionId.slice(0, 8).toUpperCase()}`);
+                    ui.rechargeForm.reset();
+
+                    // Simulate admin verification and balance update after 5 seconds
+                    console.log(`Simulando verificación de la recarga con ID: ${transactionId}`);
+                    setTimeout(async () => {
+                        try {
+                            const userDocRef = doc(db, 'artifacts', appId, 'users', userId, 'profile', 'data');
+                            const userDocSnap = await getDoc(userDocRef);
+                            const userData = userDocSnap.data();
+                            const currentBalance = userData.balance || 0;
+                            const newBalance = currentBalance + amount;
+
+                            await updateDoc(userDocRef, { balance: newBalance });
+                            await updateDoc(doc(db, 'artifacts', appId, 'users', userId, 'transactions', transactionId), { status: 'completed' });
+                            userBalance = newBalance;
+                            updateBalanceDisplay();
+                            showMessageModal(TEXTS[currentLanguage].recharge_success_title, `${TEXTS[currentLanguage].recharge_success_msg}${transactionId.slice(0, 8).toUpperCase()}`);
+                        } catch (error) {
+                            console.error("Error al verificar la recarga: ", error);
+                        }
+                    }, 5000);
+                });
+            }
+
+            if (ui.pinForm) {
+                ui.pinForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const pin = ui.newPinInput.value;
+                    await setWithdrawalPin(pin);
+                });
+            }
+
+            if (ui.withdrawForm) {
+                ui.withdrawForm.addEventListener('submit', async (e) => {
+                    e.preventDefault();
+                    const amount = parseFloat(ui.withdrawalAmount.value);
+                    const method = ui.withdrawCryptoSelect.value;
+                    const address = (method === 'usdt' ? ui.withdrawalCryptoAddress.value : ui.withdrawalBinanceId.value);
+                    const pin = ui.withdrawalPinInput.value;
+                    if (!amount || amount <= 0) {
+                        showMessageModal(TEXTS[currentLanguage].error_title, 'Por favor, ingresa un monto válido.');
+                        return;
+                    }
+                    if (!address) {
+                        showMessageModal(TEXTS[currentLanguage].error_title, 'Por favor, ingresa tu dirección de billetera o ID de Binance.');
+                        return;
+                    }
+                    await handleWithdrawal(amount, method, address, pin);
+                });
+            }
+
+            if (ui.languageSelect) {
+                ui.languageSelect.addEventListener('change', (e) => {
+                    currentLanguage = e.target.value;
+                    updateUI();
+                });
+            }
+            
+            const cryptoPrices = {
+                bitcoin: 108536,
+                ethereum: 4455,
+                solana: 200,
+            };
+
+            const updateCryptoPrices = () => {
+                const btcElement = document.getElementById('btc-price');
+                const ethElement = document.getElementById('eth-price');
+                const solElement = document.getElementById('sol-price');
+                
+                const fluctuation = () => (Math.random() - 0.5) * 0.02; // +/- 1% fluctuation
+
+                cryptoPrices.bitcoin *= (1 + fluctuation());
+                cryptoPrices.ethereum *= (1 + fluctuation());
+                cryptoPrices.solana *= (1 + fluctuation());
+                
+                if (btcElement) btcElement.innerText = `$${cryptoPrices.bitcoin.toFixed(2)}`;
+                if (ethElement) ethElement.innerText = `$${cryptoPrices.ethereum.toFixed(2)}`;
+                if (solElement) solElement.innerText = `$${cryptoPrices.solana.toFixed(2)}`;
+            };
+
+            setInterval(updateCryptoPrices, 5000);
+            
+            if (rechargeUsdtRadio) {
+                rechargeUsdtRadio.addEventListener('change', () => {
+                    if (rechargeUsdtRadio.checked) {
+                        if (ui.usdtRechargeInfo) ui.usdtRechargeInfo.classList.remove('hidden');
+                        if (ui.binanceRechargeInfo) ui.binanceRechargeInfo.classList.add('hidden');
+                        if (ui.rechargeAmount) ui.rechargeAmount.placeholder = '2.00';
+                    }
+                });
+            }
+
+            if (rechargeBinanceRadio) {
+                rechargeBinanceRadio.addEventListener('change', () => {
+                    if (rechargeBinanceRadio.checked) {
+                        if (ui.usdtRechargeInfo) ui.usdtRechargeInfo.classList.add('hidden');
+                        if (ui.binanceRechargeInfo) ui.binanceRechargeInfo.classList.remove('hidden');
+                        if (ui.rechargeAmount) ui.rechargeAmount.placeholder = '2.00';
+                    }
+                });
+            }
+            
+            if (ui.withdrawCryptoSelect) {
+                ui.withdrawCryptoSelect.addEventListener('change', () => {
+                    if (ui.withdrawCryptoSelect.value === 'usdt') {
+                        if (ui.withdrawUsdtDiv) ui.withdrawUsdtDiv.classList.remove('hidden');
+                        if (ui.withdrawBinanceDiv) ui.withdrawBinanceDiv.classList.add('hidden');
+                        if (withdrawalAmountInput) withdrawalAmountInput.placeholder = 'e.g., 5.00';
+                    } else {
+                        if (ui.withdrawUsdtDiv) ui.withdrawUsdtDiv.classList.add('hidden');
+                        if (ui.withdrawBinanceDiv) ui.withdrawBinanceDiv.classList.remove('hidden');
+                        if (withdrawalAmountInput) withdrawalAmountInput.placeholder = 'e.g., 5.00';
+                    }
+                    updateUI();
+                });
+            }
+            
+            updateUI();
+        };
+    </script>
+</head>
+<body class="bg-gray-900 font-sans leading-normal tracking-normal text-gray-100">
+
+    <!-- Loading Screen -->
+    <div id="loading-screen" class="fixed inset-0 flex items-center justify-center bg-gray-900 z-50">
+        <div class="text-center">
+            <div class="animate-spin rounded-full h-16 w-16 border-t-4 border-indigo-500 border-solid mx-auto"></div>
+            <p class="mt-4 text-gray-400 font-semibold" data-lang="loading_text"></p>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main>
+        <!-- Login View -->
+        <div id="login-view" class="app-view hidden min-h-screen flex items-center justify-center p-4">
+            <div class="bg-gray-800 p-8 rounded-2xl shadow-xl w-full max-w-md text-center border border-gray-700">
+                <h1 class="text-4xl md:text-5xl font-extrabold text-indigo-400">InvestaFlow</h1>
+                <h2 class="text-2xl font-bold text-gray-100 mb-6" data-lang="login_title"></h2>
+                <p class="text-gray-400 mb-8" data-lang="login_subtitle"></p>
+                <form id="login-form" class="space-y-6">
+                    <div>
+                        <label for="email-input" class="sr-only" data-lang="email_label"></label>
+                        <input type="email" id="email-input" class="w-full px-4 py-3 bg-gray-700 text-white border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="correo@ejemplo.com" required>
+                    </div>
+                    <div>
+                        <label for="password-input" class="sr-only" data-lang="password_label"></label>
+                        <input type="password" id="password-input" class="w-full px-4 py-3 bg-gray-700 text-white border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" data-lang-placeholder="password_label" required>
+                    </div>
+                    <button type="submit" id="sign-in-btn" class="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors duration-200" data-lang="sign_in_btn"></button>
+                    <button type="button" id="sign-up-btn" class="w-full bg-gray-700 hover:bg-gray-600 text-gray-300 font-bold py-3 px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 transition-colors duration-200" data-lang="sign_up_btn"></button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Dashboard View -->
+        <div id="dashboard-view" class="app-view hidden min-h-screen">
+            <nav class="bg-gray-800 text-white p-4 shadow-lg sticky top-0 z-10 border-b border-gray-700">
+                <div class="container mx-auto flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
+                    <div class="flex items-center space-x-4">
+                        <h1 class="text-2xl font-extrabold text-indigo-400">InvestaFlow</h1>
+                    </div>
+                    <div class="flex-grow"></div>
+                    <div class="flex flex-wrap justify-center space-x-2 md:space-x-4">
+                        <button id="recharge-nav-btn" class="py-2 px-4 rounded-lg hover:bg-indigo-700 transition-colors duration-200 text-gray-200" data-lang="recharge_btn"></button>
+                        <button id="withdraw-nav-btn" class="py-2 px-4 rounded-lg hover:bg-indigo-700 transition-colors duration-200 text-gray-200" data-lang="withdraw_btn"></button>
+                        <button id="about-nav-btn" class="py-2 px-4 rounded-lg hover:bg-indigo-700 transition-colors duration-200 text-gray-200" data-lang="about_btn"></button>
+                        <button id="set-pin-nav-btn" class="py-2 px-4 rounded-lg hover:bg-indigo-700 transition-colors duration-200 text-gray-200" data-lang="set_pin_btn"></button>
+                        <button id="logout-btn" class="py-2 px-4 rounded-lg bg-red-500 hover:bg-red-600 transition-colors duration-200 font-semibold" data-lang="logout_btn"></button>
+                    </div>
+                </div>
+            </nav>
+
+            <div class="container mx-auto p-4 mt-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                    <!-- Balance Card -->
+                    <div class="dashboard-card p-6 flex flex-col justify-between">
+                        <div>
+                            <p class="text-sm font-light text-indigo-300" data-lang="balance_label"></p>
+                            <div class="text-5xl font-extrabold text-gray-50 mb-4 flex items-center">
+                                <span id="current-balance" class="mr-2 text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-green-600">$0.00</span>
+                            </div>
+                        </div>
+                        <div>
+                            <p class="text-sm font-light text-indigo-300" data-lang="daily_returns_label"></p>
+                            <p class="text-3xl font-extrabold text-green-400 flex items-center">
+                                <span id="daily-returns" class="mr-2">$0.00</span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Crypto Fluctuations Card -->
+                    <div class="dashboard-card p-6">
+                        <h2 class="text-xl font-bold text-gray-100 mb-4" data-lang="crypto_fluctuations"></h2>
+                        <div class="space-y-4">
+                            <div class="flex justify-between items-center crypto-card p-4">
+                                <span class="text-lg font-semibold text-gray-400">Bitcoin (BTC)</span>
+                                <span id="btc-price" class="text-lg font-bold text-green-400">$108536.00</span>
+                            </div>
+                            <div class="flex justify-between items-center crypto-card p-4">
+                                <span class="text-lg font-semibold text-gray-400">Ethereum (ETH)</span>
+                                <span id="eth-price" class="text-lg font-bold text-green-400">$4455.00</span>
+                            </div>
+                            <div class="flex justify-between items-center crypto-card p-4">
+                                <span class="text-lg font-semibold text-gray-400">Solana (SOL)</span>
+                                <span id="sol-price" class="text-lg font-bold text-green-400">$200.00</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recharge View -->
+        <div id="recharge-view" class="app-view hidden min-h-screen">
+            <div class="p-4 bg-gray-800 shadow-lg flex justify-between items-center border-b border-gray-700">
+                <button class="back-btn text-indigo-400 hover:text-indigo-300 font-bold py-2 px-4 rounded-lg transition-colors duration-200">&larr; Dashboard</button>
+                <h2 class="text-2xl font-bold text-gray-100" data-lang="recharge_title"></h2>
+                <div class="w-24"></div>
+            </div>
+            <div class="container mx-auto p-4 max-w-lg">
+                <div class="bg-gray-800 p-8 rounded-2xl shadow-xl mt-4 border border-gray-700">
+                    <h3 class="text-xl font-semibold text-gray-300 mb-4" data-lang="select_recharge_method"></h3>
+                    <form id="recharge-form" class="space-y-6">
+                        <div class="flex items-center space-x-4">
+                            <input type="radio" id="recharge-method-usdt" name="recharge-method" value="usdt" class="h-5 w-5 text-indigo-500" checked>
+                            <label for="recharge-method-usdt" class="text-gray-300" data-lang="usdt_method"></label>
+                            <input type="radio" id="recharge-method-binance" name="recharge-method" value="binance" class="h-5 w-5 text-indigo-500">
+                            <label for="recharge-method-binance" class="text-gray-300" data-lang="binance_method"></label>
+                        </div>
+                        
+                        <div id="usdt-recharge-info" class="bg-gray-700 p-4 rounded-lg space-y-4">
+                            <p class="text-sm text-gray-400" data-lang="recharge_subtitle_usdt"></p>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400">Dirección USDT (TRC20)</label>
+                                <div class="flex items-center mt-1">
+                                    <input type="text" id="usdt-address" value="TN7G3QMzrMmAFWcPnjrutMpZe2SvZPBLGq" readonly class="flex-grow px-3 py-2 bg-gray-600 rounded-l-lg text-sm text-gray-200">
+                                    <button type="button" id="copy-button-usdt" class="bg-indigo-500 hover:bg-indigo-600 text-white py-2 px-4 rounded-r-lg text-sm font-semibold transition-colors duration-200" data-lang="copy_btn"></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="binance-recharge-info" class="bg-gray-700 p-4 rounded-lg space-y-4 hidden">
+                            <p class="text-sm text-gray-400" data-lang="recharge_subtitle_binance"></p>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-400">Binance Pay ID</label>
+                                <div class="flex items-center mt-1">
+                                    <input type="text" id="binance-id" value="189406157" readonly class="flex-grow px-3 py-2 bg-gray-600 rounded-l-lg text-sm text-gray-200">
+                                    <button type="button" id="copy-button-binance" class="bg-indigo-500 hover:bg-indigo-600 text-white py-2 px-4 rounded-r-lg text-sm font-semibold transition-colors duration-200" data-lang="copy_btn"></button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label for="recharge-amount" class="block text-sm font-medium text-gray-300" >Monto (Mínimo: 2 USDT)</label>
+                            <input type="number" id="recharge-amount" step="0.01" min="2" class="mt-1 w-full px-4 py-3 bg-gray-700 text-white border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="2.00" required>
+                        </div>
+
+                        <div>
+                            <label for="recharge-proof-input" class="block text-sm font-medium text-gray-300" data-lang="upload_proof"></label>
+                            <input type="file" id="recharge-proof-input" accept="image/*, .pdf" class="mt-1 w-full text-gray-300" required>
+                        </div>
+                        
+                        <button type="submit" id="confirm-recharge-btn" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition-colors duration-200" data-lang="confirm_recharge"></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Withdraw View -->
+        <div id="withdraw-view" class="app-view hidden min-h-screen">
+            <div class="p-4 bg-gray-800 shadow-lg flex justify-between items-center border-b border-gray-700">
+                <button class="back-btn text-indigo-400 hover:text-indigo-300 font-bold py-2 px-4 rounded-lg transition-colors duration-200">&larr; Dashboard</button>
+                <h2 class="text-2xl font-bold text-gray-100" data-lang="withdraw_title"></h2>
+                <div class="w-24"></div>
+            </div>
+            <div class="container mx-auto p-4 max-w-lg">
+                <div class="bg-gray-800 p-8 rounded-2xl shadow-xl mt-4 border border-gray-700">
+                    <h3 class="text-xl font-semibold text-gray-300 mb-4" data-lang="withdraw_subtitle"></h3>
+                    <form id="withdraw-form" class="space-y-6">
+                        <div>
+                            <label for="withdraw-crypto-select" class="block text-sm font-medium text-gray-300">Método de Retiro</label>
+                            <select id="withdraw-crypto-select" class="mt-1 w-full px-4 py-3 bg-gray-700 text-white border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                                <option value="usdt" data-lang="usdt_withdraw"></option>
+                                <option value="binance" data-lang="binance_withdraw"></option>
+                            </select>
+                        </div>
+                        <div id="withdraw-usdt-div" class="space-y-4">
+                            <div>
+                                <label for="withdrawal-crypto-address" class="block text-sm font-medium text-gray-300" data-lang="crypto_address_label"></label>
+                                <input type="text" id="withdrawal-crypto-address" class="mt-1 w-full px-4 py-3 bg-gray-700 text-white border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                            </div>
+                        </div>
+                        <div id="withdraw-binance-div" class="hidden space-y-4">
+                            <div>
+                                <label for="withdrawal-binance-id" class="block text-sm font-medium text-gray-300" data-lang="binance_id_label"></label>
+                                <input type="text" id="withdrawal-binance-id" class="mt-1 w-full px-4 py-3 bg-gray-700 text-white border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                            </div>
+                        </div>
+                        <div>
+                            <label for="withdrawal-amount" class="block text-sm font-medium text-gray-300" data-lang="amount_label_crypto"></label>
+                            <input type="number" id="withdrawal-amount" step="0.01" min="5" class="mt-1 w-full px-4 py-3 bg-gray-700 text-white border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                        </div>
+                        <div>
+                            <label for="withdrawal-pin-input" class="block text-sm font-medium text-gray-300" data-lang="withdraw_pin_label"></label>
+                            <input type="password" id="withdrawal-pin-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="mt-1 w-full px-4 py-3 bg-gray-700 text-white border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                        </div>
+                        <button type="submit" id="confirm-withdraw-btn" class="w-full bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition-colors duration-200" data-lang="confirm_withdraw"></button>
+                    </form>
+                    <p class="text-sm text-gray-500 mt-4 text-center" data-lang="withdraw_days_msg"></p>
+                </div>
+            </div>
+        </div>
+
+        <!-- About View -->
+        <div id="about-view" class="app-view hidden min-h-screen">
+            <div class="p-4 bg-gray-800 shadow-lg flex justify-between items-center border-b border-gray-700">
+                <button class="back-btn text-indigo-400 hover:text-indigo-300 font-bold py-2 px-4 rounded-lg transition-colors duration-200">&larr; Dashboard</button>
+                <h2 class="text-2xl font-bold text-gray-100" data-lang="about_title"></h2>
+                <div class="w-24"></div>
+            </div>
+            <div class="container mx-auto p-4 max-w-2xl">
+                <div class="bg-gray-800 p-8 rounded-2xl shadow-xl mt-4 space-y-6 border border-gray-700">
+                    <div>
+                        <h3 class="text-xl font-bold text-gray-200 mb-2" data-lang="our_history"></h3>
+                        <p class="text-gray-400">
+                            InvestaFlow nace de la necesidad de democratizar las inversiones en criptomonedas. Nos dimos cuenta de que muchas plataformas eran complejas y poco accesibles para el público general. Nuestra misión fue crear una herramienta sencilla, segura y transparente, donde cualquier persona pudiera comenzar a invertir con confianza.
+                        </p>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-bold text-gray-200 mb-2" data-lang="our_mission"></h3>
+                        <p class="text-gray-400">
+                            Nuestra misión es empoderar a nuestros usuarios para que tomen el control de su futuro financiero, ofreciendo una plataforma de inversión de criptomonedas intuitiva y educativa. Creemos en la transparencia, la seguridad y la simplicidad como pilares para el éxito de la inversión.
+                        </p>
+                    </div>
+                    <div>
+                        <h3 class="text-xl font-bold text-gray-200 mb-2" data-lang="our_vision"></h3>
+                        <p class="text-gray-400">
+                            Ser la plataforma de referencia para la inversión en criptomonedas a nivel global, reconocida por nuestra fiabilidad, innovación tecnológica y por el compromiso con el crecimiento financiero de nuestros usuarios.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PIN Settings View -->
+        <div id="pin-settings-view" class="app-view hidden min-h-screen">
+            <div class="p-4 bg-gray-800 shadow-lg flex justify-between items-center border-b border-gray-700">
+                <button class="back-btn text-indigo-400 hover:text-indigo-300 font-bold py-2 px-4 rounded-lg transition-colors duration-200">&larr; Dashboard</button>
+                <h2 class="text-2xl font-bold text-gray-100" data-lang="pin_settings_title"></h2>
+                <div class="w-24"></div>
+            </div>
+            <div class="container mx-auto p-4 max-w-lg">
+                <div class="bg-gray-800 p-8 rounded-2xl shadow-xl mt-4 border border-gray-700">
+                    <p class="text-gray-400 mb-4" data-lang="pin_settings_subtitle"></p>
+                    <form id="pin-form" class="space-y-6">
+                        <div>
+                            <label for="new-pin-input" class="block text-sm font-medium text-gray-300" data-lang="pin_label"></label>
+                            <input type="password" id="new-pin-input" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" class="mt-1 w-full px-4 py-3 bg-gray-700 text-white border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" required>
+                        </div>
+                        <button type="submit" id="save-pin-btn" class="w-full bg-indigo-500 hover:bg-indigo-600 text-white font-bold py-3 px-4 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-colors duration-200" data-lang="save_pin_btn"></button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+    </main>
+    
+    <!-- Modal for Messages -->
+    <div id="message-modal" class="fixed inset-0 bg-gray-900 bg-opacity-70 overflow-y-auto h-full w-full hidden z-50">
+        <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-2xl bg-gray-800 border-gray-700 text-gray-100">
+            <div class="mt-3 text-center">
+                <h3 id="modal-title" class="text-lg leading-6 font-medium text-white" data-lang="error_title"></h3>
+                <div class="mt-2 px-7 py-3">
+                    <p id="modal-message" class="text-sm text-gray-400"></p>
+                </div>
+                <div class="items-center px-4 py-3">
+                    <button id="modal-close-btn" class="w-full rounded-md border border-gray-600 shadow-sm px-4 py-2 bg-gray-700 text-base font-medium text-gray-300 hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500" onclick="document.getElementById('message-modal').classList.add('hidden');">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+</body>
+</html>
